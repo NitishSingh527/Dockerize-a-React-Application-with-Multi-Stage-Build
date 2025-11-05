@@ -1,0 +1,147 @@
+# =========================================
+# PROJECT: React + Node.js + Docker (Multi-Stage)
+# =========================================
+
+# ---------- Dockerfile ----------
+# Multi-stage Docker build for Node + React
+FROM node:18 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM node:18-alpine
+WORKDIR /app
+COPY --from=build /app/package*.json ./
+RUN npm install --omit=dev
+COPY --from=build /app/build ./build
+COPY --from=build /app/server.js ./
+EXPOSE 8080
+CMD ["node", "server.js"]
+
+
+
+# ---------- .dockerignore ----------
+# Prevent unnecessary files from being copied into the image
+# (place this in the project root)
+# .dockerignore
+node_modules
+npm-debug.log
+Dockerfile
+.dockerignore
+.git
+.gitignore
+README.md
+
+
+
+# ---------- package.json ----------
+# Node backend + React build script
+{
+  "name": "react-node-docker-app",
+  "version": "1.0.0",
+  "description": "React app served by Node.js with Docker multi-stage build",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "cd client && npm install && npm run build && cp -r client/build ./build"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
+
+
+
+# ---------- server.js ----------
+# Node.js + Express backend serving React build
+const express = require("express");
+const path = require("path");
+const app = express();
+const PORT = process.env.PORT || 8080;
+
+app.use(express.static(path.join(__dirname, "build")));
+
+app.get("/api/message", (req, res) => {
+  res.json({ message: "Hello from Node.js backend!" });
+});
+
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "build", "index.html"));
+});
+
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
+});
+
+
+
+# ---------- client/package.json ----------
+# React app metadata
+{
+  "name": "client",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-scripts": "5.0.1"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build"
+  }
+}
+
+
+
+# ---------- client/src/index.js ----------
+# React entry point
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+
+
+
+# ---------- client/src/App.js ----------
+# React component
+import React, { useEffect, useState } from "react";
+
+function App() {
+  const [message, setMessage] = useState("Loading...");
+
+  useEffect(() => {
+    fetch("/api/message")
+      .then(res => res.json())
+      .then(data => setMessage(data.message))
+      .catch(() => setMessage("Failed to fetch from backend"));
+  }, []);
+
+  return (
+    <div style={{ textAlign: "center", marginTop: "50px" }}>
+      <h1>React + Node.js + Docker</h1>
+      <p>{message}</p>
+    </div>
+  );
+}
+
+export default App;
+
+
+
+# ---------- client/public/index.html ----------
+# Basic HTML file for React app
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>React Node Docker App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
